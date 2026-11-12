@@ -312,3 +312,9 @@ since App Review never sees the build.
 Per-extension licenses live at the top of each `.js` (in the gallery repo).
 Most files are GPL-3.0; some are MPL-2.0. The Python bridges in this repo
 are GPL-3.0.
+
+## Trademarks and affiliation
+
+This project is independent. It is not affiliated with, endorsed by or sponsored by the LEGO Group, the Scratch Foundation/MIT, or the TurboWarp project.
+
+LEGO®, MINDSTORMS®, SPIKE™, Boost, Powered Up, WeDo, NXT and EV3 are trademarks of the LEGO Group, which does not sponsor, authorize or endorse this project. Scratch is a trademark of the Scratch Foundation/MIT; TurboWarp is an independent open-source project. Other hardware and software names are trademarks of their respective owners. All names are used only to identify compatible hardware, software and file formats; all trademarks remain the property of their respective owners.
