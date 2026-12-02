@@ -1,5 +1,7 @@
 # brickwright-bridges
 
+[Impressum](https://crispstrobe.github.io/impressum.html)
+
 Python bridges, protocol notes, and setup guides for the TurboWarp/Scratch
 extensions that talk to LEGO bricks (NXT, EV3, Boost, Spike Prime, WeDo 2.0,
 Powered UP) over Bluetooth Classic, BLE, ScratchLink, Web Serial, or a local
