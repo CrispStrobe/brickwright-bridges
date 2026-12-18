@@ -1,3 +1,5 @@
 *.pyc
 .ruff_cache/
 __pycache__/
+esp32-bridges/build/
+esp32-bridges/firmware/.pio/
