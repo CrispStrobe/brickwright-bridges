@@ -110,9 +110,11 @@ export class SimulatedNxtHub {
  * exercising the ESP32 bridge's echo suppression end-to-end.
  */
 export class SimulatedRcxHub {
-  constructor({ batteryMv = 8200, injectEcho = true } = {}) {
+  constructor({ batteryMv = 8200, injectEcho = true, noisePrefix = null, noiseSuffix = null } = {}) {
     this.batteryMv = batteryMv;
     this.injectEcho = injectEcho;
+    this.noisePrefix = noisePrefix ? Buffer.from(noisePrefix) : null;
+    this.noiseSuffix = noiseSuffix ? Buffer.from(noiseSuffix) : null;
     this.received = [];
   }
 
@@ -152,8 +154,12 @@ export class SimulatedRcxHub {
         (this.batteryMv >> 8) & 0xff,
       ]);
     }
-    if (!replyWire) return this.injectEcho ? Buffer.from(wire) : null;
-    return this.injectEcho ? Buffer.concat([wire, replyWire]) : replyWire;
+    const parts = [];
+    if (this.injectEcho) parts.push(Buffer.from(wire));
+    if (this.noisePrefix && this.noisePrefix.length > 0) parts.push(this.noisePrefix);
+    if (replyWire) parts.push(replyWire);
+    if (this.noiseSuffix && this.noiseSuffix.length > 0) parts.push(this.noiseSuffix);
+    return parts.length > 0 ? Buffer.concat(parts) : null;
   }
 }
 
@@ -165,12 +171,36 @@ export class SimulatedPfReceiver {
     this.commands = [];
   }
 
-  static packComboPwm(channel, pwmA, pwmB) {
-    const n1 = 0x04 | (channel & 0x03);
+  static packComboPwm(channel, pwmA, pwmB, address = false) {
+    const n1 = (address ? 0x08 : 0x00) | 0x04 | (channel & 0x03);
     const n2 = pwmB & 0x0f;
     const n3 = pwmA & 0x0f;
     const lrc = (0x0f ^ n1 ^ n2 ^ n3) & 0x0f;
     return (n1 << 12) | (n2 << 8) | (n3 << 4) | lrc;
+  }
+
+  static packEscape0(channel, toggle, mode, data, address = false) {
+    const n1 = (toggle ? 0x08 : 0x00) | (channel & 0x03);
+    const n2 = (address ? 0x08 : 0x00) | (mode & 0x07);
+    const n3 = data & 0x0f;
+    const lrc = (0x0f ^ n1 ^ n2 ^ n3) & 0x0f;
+    return (n1 << 12) | (n2 << 8) | (n3 << 4) | lrc;
+  }
+
+  static packComboDirect(channel, toggle, outA, outB) {
+    return SimulatedPfReceiver.packEscape0(channel, toggle, 0x01, ((outB & 0x03) << 2) | (outA & 0x03));
+  }
+
+  static packSinglePwm(channel, toggle, output, pwm) {
+    return SimulatedPfReceiver.packEscape0(channel, toggle, output ? 0x05 : 0x04, pwm & 0x0f);
+  }
+
+  static packSingleCst(channel, toggle, output, cstCmd) {
+    return SimulatedPfReceiver.packEscape0(channel, toggle, output ? 0x07 : 0x06, cstCmd & 0x0f);
+  }
+
+  static packExtended(channel, toggle, extCmd) {
+    return SimulatedPfReceiver.packEscape0(channel, toggle, 0x00, extCmd & 0x0f);
   }
 
   onBytes(frame) {
@@ -189,13 +219,47 @@ export class SimulatedPfReceiver {
 }
 
 /**
+ * Simulated nRF24L01+ / XN297 receiver attached to a `bw-board` `nrf24:${rfCh}`
+ * air space. Supports channel isolation, address matching, NOACK suppression,
+ * and two-way reply envelopes (`[0xB5, 0x21, len, ch, addr(5B), reply...]`).
+ */
+export class SimulatedNrf24Receiver {
+  constructor({ rfChannel, address, onPacket = null } = {}) {
+    this.rfChannel = rfChannel & 0x7f;
+    this.address = Buffer.from(address);
+    this.onPacket = onPacket;
+    this.received = [];
+  }
+
+  receive({ rfCh, addr, payload, noAck }) {
+    if ((rfCh & 0x7f) !== this.rfChannel) return null;
+    if (!this.address.equals(addr)) return null;
+    this.received.push({ rfCh, addr: Buffer.from(addr), payload: Buffer.from(payload), noAck });
+    if (noAck) return null;
+    const replyPayload = this.onPacket
+      ? this.onPacket(payload, { rfCh, addr })
+      : Buffer.concat([Buffer.from([0xac]), payload]);
+    if (!replyPayload || replyPayload.length === 0) return null;
+    const body = Buffer.concat([Buffer.from([this.rfChannel]), this.address, replyPayload]);
+    return Buffer.concat([Buffer.from([0xb5, 0x21, body.length]), body]);
+  }
+}
+
+/**
  * Virtual 2.4 GHz RF air receiver supporting both Mould King BLE-Adv (0xFFF0)
- * and nRF24L01+ / XN297 packets keyed by `nrf24:${rfCh}` (matching bw-board).
+ * and two-way nRF24L01+ / XN297 packets keyed by `nrf24:${rfCh}` (matching bw-board).
  */
 export class SimulatedRf24Air {
   constructor() {
     this.advFrames = [];
-    this.nrf24Spaces = new Map(); // `nrf24:${ch}` -> [{ addr, payload }]
+    this.nrf24Spaces = new Map(); // `nrf24:${ch}` -> [{ addr, payload, noAck }]
+    this.receivers = new Map(); // `nrf24:${ch}` -> SimulatedNrf24Receiver[]
+  }
+
+  attachReceiver(receiver) {
+    const space = `nrf24:${receiver.rfChannel}`;
+    if (!this.receivers.has(space)) this.receivers.set(space, []);
+    this.receivers.get(space).push(receiver);
   }
 
   onBytes(frame) {
@@ -205,13 +269,24 @@ export class SimulatedRf24Air {
     const payload = frame.subarray(3, 3 + plen);
     if (sub === 0x01 || sub === 0x02 || sub === 0x03 || sub === 0x04 || sub === 0x10) {
       this.advFrames.push({ sub, payload: Buffer.from(payload) });
-    } else if (sub === 0x20 && plen > 6) {
+    } else if ((sub === 0x20 || sub === 0x22) && plen > 6) {
+      const noAck = sub === 0x22;
       const rfCh = payload[0] & 0x7f;
       const addr = Buffer.from(payload.subarray(1, 6));
       const data = Buffer.from(payload.subarray(6));
       const space = `nrf24:${rfCh}`;
       if (!this.nrf24Spaces.has(space)) this.nrf24Spaces.set(space, []);
-      this.nrf24Spaces.get(space).push({ addr, payload: data });
+      this.nrf24Spaces.get(space).push({ addr, payload: data, noAck });
+
+      const listeners = this.receivers.get(space) || [];
+      const replies = [];
+      for (const rx of listeners) {
+        const rep = rx.receive({ rfCh, addr, payload: data, noAck });
+        if (rep) replies.push(rep);
+      }
+      if (replies.length > 0) {
+        return Buffer.concat(replies);
+      }
     }
     return null;
   }
@@ -265,12 +340,40 @@ export class VirtualEsp32Bridge {
       const hex = line.slice(8).trim();
       const buf = Buffer.from(hex, 'hex');
       this._emitCharNotify(BW_GATT.CHAR_CTRL_UUID, buf);
+    } else if (line.startsWith('PF_DELAYS ')) {
+      if (this._pending) {
+        this._pending.extra.pfDelays = line
+          .slice(10)
+          .trim()
+          .split(/\s+/)
+          .map((n) => Number.parseInt(n, 10));
+      }
+    } else if (line.startsWith('PF_WORD ')) {
+      const [wordHex, countStr] = line.slice(8).trim().split(/\s+/);
+      if (this._pending) {
+        this._pending.extra.pfWord = Number.parseInt(wordHex, 16);
+        this._pending.extra.pulseCount = Number.parseInt(countStr, 10);
+      }
+    } else if (line.startsWith('MK_ADV ')) {
+      if (this._pending) {
+        this._pending.extra.mkAdv = Buffer.from(line.slice(7).trim(), 'hex');
+      }
+    } else if (line.startsWith('XN_PKT ')) {
+      if (this._pending) {
+        this._pending.extra.xnPkt = Buffer.from(line.slice(7).trim(), 'hex');
+      }
+    } else if (line.startsWith('XN_DEC ')) {
+      const [addrHex, payHex] = line.slice(7).trim().split(/\s+/);
+      if (this._pending) {
+        this._pending.extra.xnAddr = Buffer.from(addrHex, 'hex');
+        this._pending.extra.xnPayload = Buffer.from(payHex, 'hex');
+      }
     } else if (line.startsWith('OK ')) {
       const ret = Number.parseInt(line.slice(3).trim(), 10);
       if (this._pending) {
         const p = this._pending;
         this._pending = null;
-        p.resolve({ ret, hubTx: p.hubTx });
+        p.resolve({ ret, hubTx: p.hubTx, ...p.extra });
       }
     }
   }
@@ -291,9 +394,49 @@ export class VirtualEsp32Bridge {
 
   _cmd(text) {
     return new Promise((resolve) => {
-      this._pending = { resolve, hubTx: [] };
+      this._pending = { resolve, hubTx: [], extra: {} };
       this.proc.stdin.write(`${text}\n`);
     });
+  }
+
+  /** Direct C11 firmware codec helpers exposed for simulation verification. */
+  async queryPfTiming(channel) {
+    const res = await this._cmd(`PF_TIMING ${channel}`);
+    return res.pfDelays;
+  }
+
+  async roundTripPfPulses(word) {
+    return this._cmd(`PF_PULSES ${word.toString(16).padStart(4, '0')}`);
+  }
+
+  async buildMk4Adv(speeds) {
+    const res = await this._cmd(`MK4_ADV ${speeds.join(' ')}`);
+    return res.mkAdv;
+  }
+
+  async buildMk6Adv(moduleIndex, speeds) {
+    const res = await this._cmd(`MK6_ADV ${moduleIndex} ${speeds.join(' ')}`);
+    return res.mkAdv;
+  }
+
+  async encodeXn297(addr, payload) {
+    const res = await this._cmd(
+      `XN297_ENCODE ${Buffer.from(addr).toString('hex')} ${Buffer.from(payload).toString('hex')}`,
+    );
+    return res.xnPkt;
+  }
+
+  async decodeXn297(pkt) {
+    return this._cmd(`XN297_DECODE ${Buffer.from(pkt).toString('hex')}`);
+  }
+
+  /** Inject raw bytes directly from the downstream hub (useful for fault/noise injection). */
+  async injectHubRx(rawBytes, { flushRcx = false } = {}) {
+    const res = await this._cmd(`HUB_RX ${Buffer.from(rawBytes).toString('hex')}`);
+    if (flushRcx && (this.mode === 'rcx' || this.mode === 'ir_dual')) {
+      await this._cmd('FLUSH_RCX hub');
+    }
+    return res;
   }
 
   /**

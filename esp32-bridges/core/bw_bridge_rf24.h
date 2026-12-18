@@ -40,12 +40,14 @@ extern "C" {
 #define BW_XN297_MAX_PACKET  (BW_XN297_ADDR_LEN + BW_XN297_MAX_PAYLOAD + 2u)
 
 typedef enum {
-    BW_RF24_CMD_MK4_CONNECT  = 0x01,
-    BW_RF24_CMD_MK4_CHANNELS = 0x02, /* 4 x int8 (-7..+7) */
-    BW_RF24_CMD_MK6_CONNECT  = 0x03,
-    BW_RF24_CMD_MK6_CHANNELS = 0x04, /* 1B module (0..2) + 6 x int8 (-7..+7) */
-    BW_RF24_CMD_RAW_BLE_ADV  = 0x10, /* raw ManufacturerData bytes */
-    BW_RF24_CMD_XN297_TX     = 0x20  /* 1B rf_ch + 5B addr + payload */
+    BW_RF24_CMD_MK4_CONNECT     = 0x01,
+    BW_RF24_CMD_MK4_CHANNELS    = 0x02, /* 4 x int8 (-7..+7) */
+    BW_RF24_CMD_MK6_CONNECT     = 0x03,
+    BW_RF24_CMD_MK6_CHANNELS    = 0x04, /* 1B module (0..2) + 6 x int8 (-7..+7) */
+    BW_RF24_CMD_RAW_BLE_ADV     = 0x10, /* raw ManufacturerData bytes */
+    BW_RF24_CMD_XN297_TX        = 0x20, /* 1B rf_ch + 5B addr + payload (ACK expected) */
+    BW_RF24_CMD_XN297_RX        = 0x21, /* 1B rf_ch + 5B addr + payload (air -> BLE) */
+    BW_RF24_CMD_XN297_TX_NOACK  = 0x22  /* 1B rf_ch + 5B addr + payload (NOACK) */
 } bw_rf24_subcmd_t;
 
 /* Bit-reverse a single byte. */

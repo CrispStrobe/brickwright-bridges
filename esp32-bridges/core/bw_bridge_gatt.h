@@ -63,6 +63,7 @@ typedef struct {
         } pf;
         struct {
             bw_rf24_parser_t     ble_rx;
+            bw_rf24_parser_t     hub_rx;
         } rf24;
     } proto;
 

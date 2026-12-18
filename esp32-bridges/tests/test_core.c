@@ -397,6 +397,46 @@ static void test_rf24_mould_king_and_xn297(void) {
     printf("  [PASS] test_rf24_mould_king_and_xn297\n");
 }
 
+static void test_rf24_nrf24_twoway_gatt(void) {
+    test_sink_t sink;
+    memset(&sink, 0, sizeof(sink));
+    bw_gatt_bridge_t bridge;
+    bw_gatt_bridge_init(&bridge, BW_MODE_RF24_NRF24, sink_ble_tx, sink_ble_ctrl,
+                        sink_hub_write, sink_ctrl_action, &sink);
+    bw_gatt_bridge_set_mtu(&bridge, 23u); /* 20-byte ATT payload limit */
+
+    /* Client -> air TX (channel 76 + 5B addr + 4B payload = 10B) */
+    const uint8_t tx_payload[10] = {
+        76u, 0xC1u, 0xC2u, 0xC3u, 0xC4u, 0xC5u, 0xDEu, 0xADu, 0xBEu, 0xEFu
+    };
+    uint8_t tx_frame[32];
+    size_t tx_len = 0u;
+    assert(bw_rf24_encode_ble_frame(BW_RF24_CMD_XN297_TX, tx_payload, sizeof(tx_payload),
+                                    tx_frame, sizeof(tx_frame), &tx_len) == BW_OK);
+    assert(bw_gatt_on_ble_rx(&bridge, tx_frame, tx_len) == 1);
+    assert(sink.hub_tx_count == 1u && sink.last_hub_tx_len == tx_len);
+
+    /* Air -> client RX (channel 76 + 5B addr + 18B payload = 24B -> 27B total, chunks 20 + 7) */
+    uint8_t rx_payload[24];
+    rx_payload[0] = 76u;
+    memcpy(rx_payload + 1, tx_payload + 1, 5u);
+    for (size_t i = 0; i < 18u; ++i) {
+        rx_payload[6u + i] = (uint8_t)(0xA0u + i);
+    }
+    uint8_t rx_frame[48];
+    size_t rx_len = 0u;
+    assert(bw_rf24_encode_ble_frame(BW_RF24_CMD_XN297_RX, rx_payload, sizeof(rx_payload),
+                                    rx_frame, sizeof(rx_frame), &rx_len) == BW_OK);
+    assert(rx_len == 27u);
+    assert(bw_gatt_on_hub_rx(&bridge, rx_frame, rx_len) == 1);
+    assert(sink.ble_notify_chunks == 2u);
+    assert(sink.ble_rx_len == rx_len);
+    assert(memcmp(sink.ble_rx_stream, rx_frame, rx_len) == 0);
+    assert(bridge.tx_frames == 1u && bridge.rx_frames == 1u && bridge.err_count == 0u);
+
+    printf("  [PASS] test_rf24_nrf24_twoway_gatt\n");
+}
+
 int main(void) {
     printf("Running Brickwright ESP32 bridge core tests...\n");
     test_ev3_framing_and_chunking();
@@ -405,6 +445,7 @@ int main(void) {
     test_ctrl_characteristic_and_status();
     test_pf_ir_codec_pulses_and_dual_ir();
     test_rf24_mould_king_and_xn297();
+    test_rf24_nrf24_twoway_gatt();
     printf("All C11 core tests passed!\n");
     return 0;
 }

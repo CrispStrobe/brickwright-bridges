@@ -60,6 +60,7 @@ void bw_gatt_bridge_reset_parsers(bw_gatt_bridge_t *b) {
         case BW_MODE_RF24_BLE_ADV:
         case BW_MODE_RF24_NRF24:
             bw_rf24_parser_init(&b->proto.rf24.ble_rx);
+            bw_rf24_parser_init(&b->proto.rf24.hub_rx);
             break;
         default:
             break;
@@ -295,6 +296,13 @@ int bw_gatt_on_hub_rx(bw_gatt_bridge_t *b, const uint8_t *data, size_t len) {
                 offset += step;
             }
             return total_emitted;
+        }
+        case BW_MODE_RF24_BLE_ADV:
+        case BW_MODE_RF24_NRF24: {
+            uint32_t prev_err = b->proto.rf24.hub_rx.frames_err;
+            int n = bw_rf24_parser_feed(&b->proto.rf24.hub_rx, data, len, on_hub_frame_ready, b);
+            b->err_count = (uint16_t)(b->err_count + (b->proto.rf24.hub_rx.frames_err - prev_err));
+            return n;
         }
         default:
             return BW_ERR_INVALID_ARG;
