@@ -3,8 +3,6 @@
  */
 #include "bw_bridge_rcx.h"
 
-#include <string.h>
-
 bw_status_t bw_rcx_encode_frame(const uint8_t *payload,
                                 size_t payload_len,
                                 uint8_t *out_wire,
@@ -106,7 +104,7 @@ void bw_rcx_parser_init(bw_rcx_parser_t *p) {
     if (!p) {
         return;
     }
-    memset(p, 0, sizeof(*p));
+    bw_memset(p, 0, sizeof(*p));
 }
 
 int bw_rcx_parser_flush(bw_rcx_parser_t *p, bw_frame_cb_t cb, void *ctx) {
@@ -215,7 +213,7 @@ void bw_rcx_echo_init(bw_rcx_echo_filter_t *f, bool enabled) {
     if (!f) {
         return;
     }
-    memset(f, 0, sizeof(*f));
+    bw_memset(f, 0, sizeof(*f));
     f->enabled = enabled;
 }
 

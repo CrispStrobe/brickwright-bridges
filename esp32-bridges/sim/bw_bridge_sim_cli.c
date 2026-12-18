@@ -4,18 +4,29 @@
  * execute the exact compiled C firmware framing & GATT logic end-to-end.
  *
  * Commands on stdin (one per line):
- *   INIT <ev3|nxt|rcx> <mtu>
+ *   INIT <ev3|nxt|rcx|pf|ir_dual|rf24_ble_adv|rf24_nrf24> <mtu>
  *   LINK <state_int> <rssi_int>
  *   BLE_RX <hex>
  *   HUB_RX <hex>
  *   FLUSH_RCX <ble|hub>
  *   CTRL_WRITE <hex>
  *   STATUS
+ *   PF_TIMING <ch>
+ *   PF_PULSES <word_hex>
+ *   MK4_ADV <s0> <s1> <s2> <s3>
+ *   MK6_ADV <mod> <s0> <s1> <s2> <s3> <s4> <s5>
+ *   XN297_ENCODE <addr_hex> <payload_hex>
+ *   XN297_DECODE <pkt_hex>
  *
  * Emits lines on stdout:
  *   HUB_TX <hex>
  *   BLE_TX <hex>
  *   CTRL_TX <hex>
+ *   PF_DELAYS <d0> <d1> <d2> <d3> <d4>
+ *   PF_WORD <hex> <pulse_count>
+ *   MK_ADV <hex>
+ *   XN_PKT <hex>
+ *   XN_DEC <addr_hex> <payload_hex>
  *   OK <ret>
  */
 #include "../core/bw_bridge_gatt.h"
@@ -133,6 +144,113 @@ int main(void) {
             bw_gatt_encode_status(&bridge, status, sizeof(status), &slen);
             print_hex_line("CTRL_TX", status, slen);
             printf("OK 0\n");
+            fflush(stdout);
+        } else if (strncmp(line, "PF_TIMING ", 10) == 0) {
+            int ch = 0;
+            if (sscanf(line + 10, "%d", &ch) == 1) {
+                printf("PF_DELAYS %u %u %u %u %u\n",
+                       (unsigned)bw_pf_repeat_delay_ms((uint8_t)ch, 0u),
+                       (unsigned)bw_pf_repeat_delay_ms((uint8_t)ch, 1u),
+                       (unsigned)bw_pf_repeat_delay_ms((uint8_t)ch, 2u),
+                       (unsigned)bw_pf_repeat_delay_ms((uint8_t)ch, 3u),
+                       (unsigned)bw_pf_repeat_delay_ms((uint8_t)ch, 4u));
+            }
+            printf("OK 0\n");
+            fflush(stdout);
+        } else if (strncmp(line, "PF_PULSES ", 10) == 0) {
+            unsigned int word_u = 0;
+            if (sscanf(line + 10, "%x", &word_u) == 1) {
+                bw_pf_pulse_t pulses[BW_PF_PULSE_COUNT];
+                uint16_t decoded = 0;
+                bw_status_t st = bw_pf_encode_pulses((uint16_t)word_u, pulses);
+                if (st == BW_OK) {
+                    st = bw_pf_decode_pulses(pulses, &decoded);
+                }
+                if (st == BW_OK) {
+                    printf("PF_WORD %04x %u\n", (unsigned)decoded, (unsigned)BW_PF_PULSE_COUNT);
+                }
+                printf("OK %d\n", (int)st);
+                fflush(stdout);
+            } else {
+                printf("OK -1\n");
+                fflush(stdout);
+            }
+        } else if (strncmp(line, "MK4_ADV ", 8) == 0) {
+            int s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+            if (sscanf(line + 8, "%d %d %d %d", &s0, &s1, &s2, &s3) == 4) {
+                int8_t speeds[4] = { (int8_t)s0, (int8_t)s1, (int8_t)s2, (int8_t)s3 };
+                uint8_t tele[8];
+                uint8_t adv[BW_MK_ADV_STRUCT_LEN];
+                bw_mk4_build_channels(speeds, tele);
+                bw_status_t st = bw_mk_build_ble_adv(tele, sizeof(tele), adv);
+                if (st == BW_OK) {
+                    print_hex_line("MK_ADV", adv, sizeof(adv));
+                }
+                printf("OK %d\n", (int)st);
+                fflush(stdout);
+            } else {
+                printf("OK -1\n");
+                fflush(stdout);
+            }
+        } else if (strncmp(line, "MK6_ADV ", 8) == 0) {
+            int mod = 0, s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0;
+            if (sscanf(line + 8, "%d %d %d %d %d %d %d", &mod, &s0, &s1, &s2, &s3, &s4, &s5) == 7) {
+                int8_t speeds[6] = {
+                    (int8_t)s0, (int8_t)s1, (int8_t)s2, (int8_t)s3, (int8_t)s4, (int8_t)s5
+                };
+                uint8_t tele[10];
+                uint8_t adv[BW_MK_ADV_STRUCT_LEN];
+                bw_mk6_build_channels((uint8_t)mod, speeds, tele);
+                bw_status_t st = bw_mk_build_ble_adv(tele, sizeof(tele), adv);
+                if (st == BW_OK) {
+                    print_hex_line("MK_ADV", adv, sizeof(adv));
+                }
+                printf("OK %d\n", (int)st);
+                fflush(stdout);
+            } else {
+                printf("OK -1\n");
+                fflush(stdout);
+            }
+        } else if (strncmp(line, "XN297_ENCODE ", 13) == 0) {
+            char addr_hex[32] = { 0 };
+            char pay_hex[256] = { 0 };
+            if (sscanf(line + 13, "%31s %255s", addr_hex, pay_hex) == 2) {
+                uint8_t addr[BW_XN297_ADDR_LEN];
+                uint8_t pay[BW_XN297_MAX_PAYLOAD];
+                uint8_t pkt[BW_XN297_MAX_PACKET];
+                size_t alen = parse_hex(addr_hex, addr, sizeof(addr));
+                size_t plen = parse_hex(pay_hex, pay, sizeof(pay));
+                size_t out_len = 0;
+                bw_status_t st = (alen == BW_XN297_ADDR_LEN)
+                                     ? bw_xn297_encode_packet(addr, pay, plen, pkt, sizeof(pkt), &out_len)
+                                     : BW_ERR_BAD_FRAME;
+                if (st == BW_OK) {
+                    print_hex_line("XN_PKT", pkt, out_len);
+                }
+                printf("OK %d\n", (int)st);
+                fflush(stdout);
+            } else {
+                printf("OK -1\n");
+                fflush(stdout);
+            }
+        } else if (strncmp(line, "XN297_DECODE ", 13) == 0) {
+            size_t len = parse_hex(line + 13, bin, sizeof(bin));
+            uint8_t addr[BW_XN297_ADDR_LEN];
+            uint8_t pay[BW_XN297_MAX_PAYLOAD];
+            size_t plen = 0;
+            bw_status_t st = bw_xn297_decode_packet(bin, len, addr, pay, sizeof(pay), &plen);
+            if (st == BW_OK) {
+                printf("XN_DEC ");
+                for (size_t i = 0; i < BW_XN297_ADDR_LEN; ++i) {
+                    printf("%02x", addr[i]);
+                }
+                printf(" ");
+                for (size_t i = 0; i < plen; ++i) {
+                    printf("%02x", pay[i]);
+                }
+                printf("\n");
+            }
+            printf("OK %d\n", (int)st);
             fflush(stdout);
         }
     }

@@ -4,8 +4,6 @@
  */
 #include "bw_bridge_pf.h"
 
-#include <string.h>
-
 uint8_t bw_pf_lrc(uint8_t n1, uint8_t n2, uint8_t n3) {
     return (uint8_t)((0x0Fu ^ (n1 & 0x0Fu) ^ (n2 & 0x0Fu) ^ (n3 & 0x0Fu)) & 0x0Fu);
 }
@@ -75,7 +73,7 @@ bw_status_t bw_pf_decode(uint16_t word, bw_pf_decoded_t *out) {
     if (!bw_pf_verify_lrc(word)) {
         return BW_ERR_CHECKSUM;
     }
-    memset(out, 0, sizeof(*out));
+    bw_memset(out, 0, sizeof(*out));
     uint8_t n1 = (uint8_t)((word >> 12) & 0x0Fu);
     uint8_t n2 = (uint8_t)((word >> 8) & 0x0Fu);
     uint8_t n3 = (uint8_t)((word >> 4) & 0x0Fu);
@@ -182,7 +180,7 @@ void bw_pf_parser_init(bw_pf_parser_t *p) {
     if (!p) {
         return;
     }
-    memset(p, 0, sizeof(*p));
+    bw_memset(p, 0, sizeof(*p));
 }
 
 bw_status_t bw_pf_encode_ble_frame(uint16_t word,
