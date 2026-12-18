@@ -274,6 +274,9 @@ class ScriptManager:
             log("Script not found", {"name": script_name, "path": script_path})
             return None
 
+        # Reap any previously finished scripts before launching a new one
+        self.reap_finished_scripts()
+
         try:
             # Atomic counter increment
             with script_lock:
@@ -703,10 +706,12 @@ class ScriptManager:
             # Read last N lines efficiently using tail
             import subprocess
 
+            # Python 3.5-compatible subprocess call (avoid 3.7+ capture_output/text)
             result = subprocess.run(
                 ["tail", "-n", str(max_lines), log_file],
-                capture_output=True,
-                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
                 timeout=1,
             )
             lines = result.stdout.strip().split("\n") if result.stdout else []
@@ -720,6 +725,34 @@ class ScriptManager:
         except Exception as e:
             log("Error reading script log", {"script_id": script_id, "error": str(e)})
             return []
+
+    def reap_finished_scripts(self):
+        """Reap exited script subprocesses and close their log file handles."""
+        global script_lock, running_scripts
+
+        reaped = []
+        with script_lock:
+            for sid, info in list(running_scripts.items()):
+                proc = info.get("process")
+                if proc is None:
+                    continue
+                rc = proc.poll()
+                if rc is not None:
+                    log_fd = info.get("log_fd")
+                    if log_fd is not None:
+                        try:
+                            log_fd.close()
+                        except Exception:
+                            pass
+                    reaped.append((sid, info.get("name"), rc))
+                    del running_scripts[sid]
+
+        for sid, name, rc in reaped:
+            log(
+                "Reaped finished script",
+                {"script_id": sid, "name": name, "exit_code": rc},
+            )
+        return len(reaped)
 
     def stop_all_scripts(self):
         """Stop all running scripts"""
@@ -1817,9 +1850,10 @@ class BridgeHandler(http.server.BaseHTTPRequestHandler):
         try:
             # Status
             if self.path == "/" or self.path == "/status":
+                script_manager.reap_finished_scripts()
                 status = {
                     "status": "ev3_bridge_active",
-                    "version": "2.3.1",
+                    "version": "2.3.2",
                     "running_scripts": len(running_scripts),
                     "available_scripts": len(script_list),
                     "motors": list(motors.keys()),
@@ -1829,6 +1863,7 @@ class BridgeHandler(http.server.BaseHTTPRequestHandler):
 
             # List scripts
             elif self.path == "/scripts":
+                script_manager.reap_finished_scripts()
                 scripts = script_manager.scan_scripts()
                 self._send_json(
                     {
@@ -2602,10 +2637,53 @@ def ui_loop():
 # ============================================================================
 
 
+def detect_local_ip():
+    """Detect the brick's primary non-loopback LAN IPv4 address."""
+    import socket
+
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect(("8.8.8.8", 80))
+            ip = probe.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+        finally:
+            probe.close()
+    except Exception:
+        pass
+
+    try:
+        return socket.gethostbyname(socket.gethostname())
+    except Exception:
+        return "127.0.0.1"
+
+
+def cert_contains_ip(cert_file, ip_addr):
+    """Return True if the X.509 certificate's SAN list includes ip_addr."""
+    if not ip_addr or ip_addr.startswith("127."):
+        return True
+    try:
+        result = subprocess.Popen(
+            ["openssl", "x509", "-in", cert_file, "-text", "-noout"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        stdout, _stderr = result.communicate()
+        if result.returncode != 0:
+            return False
+        text = stdout.decode("utf-8", "replace")
+        return "IP Address:{}".format(ip_addr) in text
+    except Exception:
+        return False
+
+
 def generate_self_signed_cert(cert_file="ev3.crt", key_file="ev3.key"):
     """Generate self-signed certificate compatible with macOS and iOS"""
 
-    # If files exist, verify they're valid
+    local_ip = detect_local_ip()
+
+    # If files exist, verify they're valid AND still match the current LAN IP
     if os.path.exists(cert_file) and os.path.exists(key_file):
         try:
             # Quick validation
@@ -2616,11 +2694,15 @@ def generate_self_signed_cert(cert_file="ev3.crt", key_file="ev3.key"):
             )
             stdout, stderr = result.communicate()
 
-            if result.returncode == 0:
+            if result.returncode == 0 and cert_contains_ip(cert_file, local_ip):
                 log("Using existing valid certificate: {}".format(cert_file))
                 return True
             else:
-                log("Existing certificate is invalid, regenerating...")
+                log(
+                    "Existing certificate invalid or IP {} missing from SAN, regenerating...".format(
+                        local_ip
+                    )
+                )
                 os.remove(cert_file)
                 os.remove(key_file)
         except Exception:
@@ -2630,7 +2712,6 @@ def generate_self_signed_cert(cert_file="ev3.crt", key_file="ev3.key"):
         import socket
 
         hostname = socket.gethostname()
-        local_ip = socket.gethostbyname(hostname)
 
         log("Generating SSL certificate for macOS/iOS compatibility...")
         log("IP Address: {}".format(local_ip))
@@ -2760,9 +2841,10 @@ def run_server_on_port(port, use_ssl=False):
     log("Initializing {} server on port {}...".format(protocol, port))
 
     try:
-        socketserver.TCPServer.allow_reuse_address = True
-        server = socketserver.TCPServer(("", port), BridgeHandler)
+        socketserver.ThreadingTCPServer.allow_reuse_address = True
+        server = socketserver.ThreadingTCPServer(("", port), BridgeHandler)
         server.allow_reuse_address = True
+        server.daemon_threads = True
 
         log("{} socket created on port {}".format(protocol, port))
 

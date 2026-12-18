@@ -34,6 +34,27 @@ jobs:
       - name: py_compile smoke check
         run: |
           set -e
-          for f in *.py ev3-compiler-service/*.py; do
+          for f in *.py ev3-compiler-service/*.py tests/*.py; do
             python -m py_compile "$f"
           done
+
+      - name: Python unit tests & ev3dev Python 3.5 AST guard
+        run: python -m unittest discover -s tests -v
+
+  esp32-bridges:
+    name: ESP32 bridge C11 core & Brickwright BLE simulation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build & run C11 bridge core unit tests
+        run: make -C esp32-bridges test
+
+      - name: Run Brickwright ScratchLink BLE + C-core simulation
+        run: make -C esp32-bridges sim

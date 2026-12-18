@@ -38,6 +38,7 @@ Pick your brick + platform, then jump straight to the matching guide.
 | **Spike Prime FW 3.x** | macOS/Win Chrome | Web Bluetooth (no bridge) | gallery — `legospike*.js` |
 | **Boost / Powered UP / Technic Hub** | macOS/Win Chrome | Web Bluetooth (no bridge) | gallery — `legoboost_universal.js`, `lego_poweredup.js` |
 | **WeDo 2.0** | macOS/Win Chrome | Web Bluetooth (no bridge) | gallery — `lego_wedo2_universal.js` |
+| **EV3 / NXT / RCX on App Store iPad** | Brickwright (CoreBluetooth BLE, no MFi) | ESP32 BLE hardware bridge | [`esp32-bridges/`](./esp32-bridges/README.md) |
 | **Spike Prime / EV3 / NXT on iOS/iPad** | brickwright-ios or Scrub | Native shell + (for HTTPS) cert install | [`brickwright-ios`](https://github.com/CrispStrobe/brickwright-ios) — see [iOS notes](#ios--ipad-notes) ↓ |
 
 The TurboWarp editor is at [`scratch-gui-three.vercel.app/editor.html`](https://scratch-gui-three.vercel.app/editor.html)
@@ -81,8 +82,8 @@ the **three latent bugs** in the bridge that need a `--verbose` start to
 even surface, the **regenerate-cert-when-the-IP-changes** recipe, and the
 "**why does it work in Firefox but not Safari**" answer.
 
-If you're impatient: the bridge currently identifies as **`v2.3.1`** in
-`/status`. If yours says `2.3.0`, you're running stock and will hit the
+If you're impatient: the bridge currently identifies as **`v2.3.2`** in
+`/status` (adds automatic finished-script reaping, DHCP IP SAN cert auto-regeneration, threaded HTTP/HTTPS handling, and a Python 3.5 `subprocess.run` fix). If yours says `2.3.0`, you're running stock and will hit the
 locale crash on a fresh start. Update from this repo and restart with
 `PYTHONIOENCODING=utf-8`.
 
@@ -111,6 +112,7 @@ locale crash on a fresh start. Update from this repo and restart with
 | | [`nxt-pybluez-bridge.py`](./nxt-pybluez-bridge.py) | Experimental PyBluez-based alternative bridge |
 | | [`nxt-diag.py`](./nxt-diag.py), [`test_bt.py`](./test_bt.py), [`reset_nxt.sh`](./reset_nxt.sh) | Diagnostic / pairing helpers |
 | **Generic Python bridges** | [`lego_bridge.py`](./lego_bridge.py), [`lego_bridge_unified.py`](./lego_bridge_unified.py), [`universal_bridge.py`](./universal_bridge.py), [`universal_lego_bridge.py`](./universal_lego_bridge.py) | Older / experimental WebSocket bridges. See [`README_bridges.md`](./README_bridges.md) |
+| **ESP32 BLE hardware bridges** | [`esp32-bridges/`](./esp32-bridges/README.md) | Portable C11 core + PlatformIO firmware (EV3 Classic-BT, NXT SPP, RCX 38 kHz IR ↔ BLE GATT) + Brickwright ScratchLink BLE simulation harness |
 | **Audit notes** | [`PLAN.md`](./PLAN.md), [`LEARNINGS.md`](./LEARNINGS.md) | Phase-by-phase audit log of the four transpilers + bridge bugs. Skim if you want to know **why** something is the way it is. |
 
 ---
