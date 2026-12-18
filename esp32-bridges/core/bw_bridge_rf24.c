@@ -4,8 +4,6 @@
  */
 #include "bw_bridge_rf24.h"
 
-#include <string.h>
-
 /* Standard Mould King 2.4 GHz RF address bytes (reversed on wire). */
 static const uint8_t BW_MK_RF_ADDR[5] = { 0xC1u, 0xC2u, 0xC3u, 0xC4u, 0xC5u };
 
@@ -80,7 +78,7 @@ void bw_mk4_build_connect(uint8_t out_telegram[8]) {
     static const uint8_t k_mk4_conn[8] = {
         0xADu, 0x7Bu, 0xA7u, 0x80u, 0x80u, 0x80u, 0x4Fu, 0x52u
     };
-    memcpy(out_telegram, k_mk4_conn, 8u);
+    bw_memcpy(out_telegram, k_mk4_conn, 8u);
 }
 
 void bw_mk4_build_channels(const int8_t speeds[4], uint8_t out_telegram[8]) {
@@ -98,7 +96,7 @@ void bw_mk6_build_connect(uint8_t out_telegram[10]) {
     static const uint8_t k_mk6_conn[10] = {
         0x6Du, 0x7Bu, 0xA7u, 0x80u, 0x80u, 0x80u, 0x80u, 0x80u, 0x80u, 0x92u
     };
-    memcpy(out_telegram, k_mk6_conn, 10u);
+    bw_memcpy(out_telegram, k_mk6_conn, 10u);
 }
 
 void bw_mk6_build_channels(uint8_t module, const int8_t speeds[6], uint8_t out_telegram[10]) {
@@ -138,7 +136,7 @@ bw_status_t bw_mk_wrap_rf_payload(const uint8_t *telegram,
      *   [rest]   : 0x00 padding
      * Then apply RF whitening (seed 0x3F) + BLE Ch37 de-whitening (seed 0x25).
      */
-    memset(out_payload, 0, BW_MK_ADV_DATA_LEN);
+    bw_memset(out_payload, 0, BW_MK_ADV_DATA_LEN);
     out_payload[0] = 0xAAu;
     out_payload[1] = 0x55u;
 
@@ -259,7 +257,7 @@ void bw_rf24_parser_init(bw_rf24_parser_t *p) {
     if (!p) {
         return;
     }
-    memset(p, 0, sizeof(*p));
+    bw_memset(p, 0, sizeof(*p));
 }
 
 bw_status_t bw_rf24_encode_ble_frame(bw_rf24_subcmd_t subcmd,
@@ -282,7 +280,7 @@ bw_status_t bw_rf24_encode_ble_frame(bw_rf24_subcmd_t subcmd,
     out_buf[1] = (uint8_t)subcmd;
     out_buf[2] = (uint8_t)payload_len;
     if (payload_len > 0u) {
-        memcpy(out_buf + 3u, payload, payload_len);
+        bw_memcpy(out_buf + 3u, payload, payload_len);
     }
     *out_len = total;
     return BW_OK;

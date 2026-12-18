@@ -13,6 +13,26 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/*
+ * Freestanding memory primitives so the C11 core compiles cleanly with
+ * `-ffreestanding` on bare-metal ARM (RP2040 / nRF52833), RISC-V (ESP32-C3),
+ * and AVR (ATmega328P / ATmega2560) even when `<string.h>` / libc is absent.
+ */
+static inline void bw_memset(void *dst, uint8_t val, size_t n) {
+    uint8_t *p = (uint8_t *)dst;
+    for (size_t i = 0; i < n; ++i) {
+        p[i] = val;
+    }
+}
+
+static inline void bw_memcpy(void *dst, const void *src, size_t n) {
+    uint8_t *d = (uint8_t *)dst;
+    const uint8_t *s = (const uint8_t *)src;
+    for (size_t i = 0; i < n; ++i) {
+        d[i] = s[i];
+    }
+}
+
 #ifdef __cplusplus
 extern "C" {
 #endif

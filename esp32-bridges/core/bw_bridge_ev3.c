@@ -3,8 +3,6 @@
  */
 #include "bw_bridge_ev3.h"
 
-#include <string.h>
-
 static bool bw_ev3_valid_type(uint8_t t) {
     switch (t) {
         case BW_EV3_CMD_DIRECT_REPLY:
@@ -25,7 +23,7 @@ void bw_ev3_parser_init(bw_ev3_parser_t *p) {
     if (!p) {
         return;
     }
-    memset(p, 0, sizeof(*p));
+    bw_memset(p, 0, sizeof(*p));
 }
 
 bw_status_t bw_ev3_validate_frame(const uint8_t *frame, size_t len) {
@@ -63,7 +61,7 @@ bw_status_t bw_ev3_encode_frame(const uint8_t *payload,
     }
     out_buf[0] = (uint8_t)(payload_len & 0xFFu);
     out_buf[1] = (uint8_t)((payload_len >> 8) & 0xFFu);
-    memcpy(out_buf + 2u, payload, payload_len);
+    bw_memcpy(out_buf + 2u, payload, payload_len);
     *out_len = total;
     return BW_OK;
 }

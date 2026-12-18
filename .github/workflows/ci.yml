@@ -58,3 +58,18 @@ jobs:
 
       - name: Run Brickwright ScratchLink BLE + C-core simulation
         run: make -C esp32-bridges sim
+
+  mcu-cross-compile:
+    name: Multi-MCU C11 cross-compile (RP2040 / nRF52833 / AVR / RISC-V)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install embedded cross-compilers (ARM, AVR, Clang)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi gcc-avr clang
+
+      - name: Verify freestanding C11 core cross-compiles cleanly for all MCU targets
+        run: make -C esp32-bridges cross-check

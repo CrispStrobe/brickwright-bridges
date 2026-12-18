@@ -3,8 +3,6 @@
  */
 #include "bw_bridge_gatt.h"
 
-#include <string.h>
-
 static void on_client_frame_ready(const uint8_t *frame, size_t len, void *ctx) {
     bw_gatt_bridge_t *b = (bw_gatt_bridge_t *)ctx;
     if (!b) {
@@ -77,7 +75,7 @@ void bw_gatt_bridge_init(bw_gatt_bridge_t *b,
     if (!b) {
         return;
     }
-    memset(b, 0, sizeof(*b));
+    bw_memset(b, 0, sizeof(*b));
     b->mode = mode;
     b->link_state = BW_LINK_IDLE;
     b->rssi = 127; /* Scratch Link convention for unknown RSSI */
@@ -349,7 +347,7 @@ bw_status_t bw_gatt_on_ctrl_write(bw_gatt_bridge_t *b, const uint8_t *data, size
                 copy_len = BW_TARGET_NAME_MAX - 1u;
             }
             if (arg && copy_len > 0u) {
-                memcpy(b->target, arg, copy_len);
+                bw_memcpy(b->target, arg, copy_len);
             }
             b->target[copy_len] = '\0';
             if (b->ctrl_action) {
