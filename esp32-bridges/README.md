@@ -1,11 +1,11 @@
-# ESP32 BLE Hardware Bridges for Brickwright (EV3 · NXT · RCX · Power Functions · 2.4 GHz)
+# ESP32 BLE Hardware Bridges for CrispWright (EV3 · NXT · RCX · Power Functions · 2.4 GHz)
 
 Hardware BLE bridges that let an **App Store iPad / iPhone** (or any Web Bluetooth / CoreBluetooth client) control older **non-BLE and BLE-advertising-only LEGO & brick hubs** — **EV3** (BT Classic RFCOMM), **NXT** (BT Classic SPP), **RCX** (38 kHz IR), **Power Functions / CaDA / Mould King PF-IR** (38 kHz IR), **Mould King 4.0 / 6.0** (BLE-Advertising 2.4 GHz), and **proprietary 2.4 GHz GFSK** receivers (older CaDA / BK2425 / XN297 via $2 SPI `nRF24L01+`) — over standard **CoreBluetooth BLE GATT**, with **no MFi ExternalAccessory program** required.
 
 ## Architecture
 
 ```text
-  iPad / Brickwright (CoreBluetooth / ScratchLink BLE)
+  iPad / CrispWright (CoreBluetooth / ScratchLink BLE)
              │
              │  BLE GATT (Nordic UART Service + Control/Status char)
              ▼
@@ -26,11 +26,11 @@ Hardware BLE bridges that let an **App Store iPad / iPhone** (or any Web Bluetoo
 | **NXT** | BT Classic SPP, PIN `1234`, idle `KEEP_ALIVE` (`uint16le len + telegram`) | Classic ESP32 (dual-mode BT+BLE) | `esp32-nxt-bridge` |
 | **RCX + Power Functions (Dual IR)** | 38 kHz IR: RCX (`2400-8-O-1`, `55 FF 00` + echo filter) **AND** PF RC v1.20 / CaDA / Mould King PF-IR (`0xA5` 18-pulse 38 kHz bursts + 5-frame repeat schedule) | ESP32 / ESP32-C3 / ESP32-S3 + 940 nm IR LED + TSOP4138 | `esp32-rcx-bridge`, `esp32c3-rcx-bridge`, `esp32s3-rcx-bridge` |
 | **Mould King 4.0 / 6.0 (2.4 GHz BLE-Adv)** | Raw BLE `0xFFF0` ManufacturerData RF-whitened advertising (iPadOS `CBPeripheralManager` blocks custom ManufacturerData, ESP32 broadcasts it natively) | **Any ESP32 / C3 / S3 — ZERO extra hardware** | `esp32-mk-adv-bridge`, `esp32c3-mk-adv-bridge` |
-| **Proprietary 2.4 GHz GFSK (CaDA / XN297 / BK2425)** | Software XN297 bit-reversal, CRC-16, and whitening over SPI `nRF24L01+` (matching Brickwright `bw-board` `nrf24l01` register/air model) | ESP32 + $2 SPI `nRF24L01+` module (6 GPIOs) | `esp32-nrf24-bridge` |
+| **Proprietary 2.4 GHz GFSK (CaDA / XN297 / BK2425)** | Software XN297 bit-reversal, CRC-16, and whitening over SPI `nRF24L01+` (matching CrispWright `bw-board` `nrf24l01` register/air model) | ESP32 + $2 SPI `nRF24L01+` module (6 GPIOs) | `esp32-nrf24-bridge` |
 
 ## Unified BLE GATT Profile
 
-Every characteristic UUID is unique within the service so Brickwright's `scratchlink/ble.rs` (`require_unique_notification`) and iPadOS CoreBluetooth work out of the box.
+Every characteristic UUID is unique within the service so CrispWright's `scratchlink/ble.rs` (`require_unique_notification`) and iPadOS CoreBluetooth work out of the box.
 
 | Role | UUID | Properties | Notes |
 |---|---|---|---|
@@ -54,7 +54,7 @@ Advertised local names: `BW-EV3-XXXX`, `BW-NXT-XXXX`, `BW-RCX-XXXX`.
 
 ## RCX 38 kHz IR Wiring
 
-Follows Brickwright's `firmware/ir-tower` algebra:
+Follows CrispWright's `firmware/ir-tower` algebra:
 
 ```text
 IR LED drive = carrier(38 kHz) AND NOT(UART TXD)
@@ -82,13 +82,13 @@ pio run -e esp32c3-mk-adv-bridge -t upload    # Mould King 4.0/6.0 BLE-Adv (zero
 pio run -e esp32-nrf24-bridge -t upload       # Proprietary 2.4 GHz GFSK via SPI nRF24L01+
 ```
 
-## Host Testing & Brickwright Simulation (No Hardware Needed)
+## Host Testing & CrispWright Simulation (No Hardware Needed)
 
 The protocol core (`core/bw_bridge_*.c`) is **zero-allocation freestanding C11** — it compiles with GCC, Clang, PlatformIO, ESP-IDF, and **CrispLLVM** (`esp32` Xtensa LX6 / `esp32c3` RV32 via `labwired-wasm`).
 
 ```bash
 cd esp32-bridges
 make test   # Host C11 unit tests (-std=c11 -Wall -Wextra -Werror)
-make sim    # End-to-end Brickwright ScratchLink BLE JSON-RPC simulation
+make sim    # End-to-end CrispWright ScratchLink BLE JSON-RPC simulation
             # driving the compiled C11 core against virtual EV3, NXT, and RCX hubs
 ```

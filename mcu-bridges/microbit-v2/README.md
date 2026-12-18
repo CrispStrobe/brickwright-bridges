@@ -1,6 +1,6 @@
-# Brickwright BBC micro:bit v2 Bridge (Nordic nRF52833)
+# CrispWright BBC micro:bit v2 Bridge (Nordic nRF52833)
 
-Turns a classroom **BBC micro:bit v2** into a Brickwright BLE GATT (`6e400001..6e400004`) hardware bridge reusing the freestanding C11 core in [`esp32-bridges/core/`](../../esp32-bridges/core/):
+Turns a classroom **BBC micro:bit v2** into a CrispWright BLE GATT (`6e400001..6e400004`) hardware bridge reusing the freestanding C11 core in [`esp32-bridges/core/`](../../esp32-bridges/core/):
 
 - **RCX + Power Functions 38 kHz IR** on Edge Ring **Pin 0** (TX) + **Pin 1** (TSOP4138 RX)
 - **Mould King 4.0 / 6.0 BLE-Advertising (`0xFFF0`)** with zero external components

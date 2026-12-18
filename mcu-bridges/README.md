@@ -1,8 +1,8 @@
-# Brickwright Multi-MCU Hardware Bridges
+# CrispWright Multi-MCU Hardware Bridges
 
-All Brickwright hardware bridges share the **exact same freestanding, zero-malloc C11 protocol & GATT state machine** in [`esp32-bridges/core/`](../esp32-bridges/core/) (`bw_bridge_ev3.c`, `bw_bridge_nxt.c`, `bw_bridge_rcx.c`, `bw_bridge_pf.c`, `bw_bridge_rf24.c`, `bw_bridge_gatt.c`).
+All CrispWright hardware bridges share the **exact same freestanding, zero-malloc C11 protocol & GATT state machine** in [`esp32-bridges/core/`](../esp32-bridges/core/) (`bw_bridge_ev3.c`, `bw_bridge_nxt.c`, `bw_bridge_rcx.c`, `bw_bridge_pf.c`, `bw_bridge_rf24.c`, `bw_bridge_gatt.c`).
 
-Every BLE target exposes the identical Nordic UART + Control GATT service (`6e400001..6e400004`) so Brickwright on iPadOS, macOS, Windows, Linux, and Android works identically regardless of which microcontroller you flash.
+Every BLE target exposes the identical Nordic UART + Control GATT service (`6e400001..6e400004`) so CrispWright on iPadOS, macOS, Windows, Linux, and Android works identically regardless of which microcontroller you flash.
 
 ## Supported MCU Targets
 

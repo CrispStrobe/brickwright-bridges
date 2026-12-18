@@ -1,4 +1,4 @@
-# Brickwright Arduino Uno / Nano / Mega Bridge (AVR ATmega328P / ATmega2560)
+# CrispWright Arduino Uno / Nano / Mega Bridge (AVR ATmega328P / ATmega2560)
 
 Turns any classic **Arduino Uno, Nano, or Mega** into a **USB-Serial (115200 baud)** hardware dongle reusing the freestanding, zero-malloc C11 codecs from [`esp32-bridges/core/`](../../esp32-bridges/core/):
 

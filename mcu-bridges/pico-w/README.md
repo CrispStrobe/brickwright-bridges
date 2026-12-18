@@ -1,6 +1,6 @@
-# Brickwright Raspberry Pi Pico W Bridge (RP2040 + CYW43439)
+# CrispWright Raspberry Pi Pico W Bridge (RP2040 + CYW43439)
 
-Turns a **$6 Raspberry Pi Pico W** into a universal Brickwright BLE bridge reusing the exact freestanding C11 core from [`esp32-bridges/core/`](../../esp32-bridges/core/):
+Turns a **$6 Raspberry Pi Pico W** into a universal CrispWright BLE bridge reusing the exact freestanding C11 core from [`esp32-bridges/core/`](../../esp32-bridges/core/):
 
 - **EV3 / NXT**: Dual-mode CYW43439 BTstack (BLE NUS GATT `6e400001..6e400004` ↔ Classic Bluetooth RFCOMM SPP)
 - **RCX + Power Functions**: 38 kHz IR carrier on `GP15` + `TSOP4138` receiver on `GP16`
