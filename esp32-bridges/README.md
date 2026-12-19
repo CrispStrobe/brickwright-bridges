@@ -26,7 +26,7 @@ Hardware BLE bridges that let an **App Store iPad / iPhone** (or any Web Bluetoo
 | **NXT** | BT Classic SPP, PIN `1234`, idle `KEEP_ALIVE` (`uint16le len + telegram`) | Classic ESP32 (dual-mode BT+BLE) | `esp32-nxt-bridge` |
 | **RCX + Power Functions (Dual IR)** | 38 kHz IR: RCX (`2400-8-O-1`, `55 FF 00` + echo filter) **AND** PF RC v1.20 / CaDA / Mould King PF-IR (`0xA5` 18-pulse 38 kHz bursts + 5-frame repeat schedule) | ESP32 / ESP32-C3 / ESP32-S3 + 940 nm IR LED + TSOP4138 | `esp32-rcx-bridge`, `esp32c3-rcx-bridge`, `esp32s3-rcx-bridge` |
 | **Mould King 4.0 / 6.0 (2.4 GHz BLE-Adv)** | Raw BLE `0xFFF0` ManufacturerData RF-whitened advertising (iPadOS `CBPeripheralManager` blocks custom ManufacturerData, ESP32 broadcasts it natively) | **Any ESP32 / C3 / S3 — ZERO extra hardware** | `esp32-mk-adv-bridge`, `esp32c3-mk-adv-bridge` |
-| **Proprietary 2.4 GHz GFSK (CaDA / XN297 / BK2425)** | Software XN297 bit-reversal, CRC-16, and whitening over SPI `nRF24L01+` (matching CrispWright `bw-board` `nrf24l01` register/air model) | ESP32 + $2 SPI `nRF24L01+` module (6 GPIOs) | `esp32-nrf24-bridge` |
+| **Proprietary 2.4 GHz GFSK (CaDA / XN297 / BK2425)** | Software XN297 bit-reversal, CRC-16, and whitening over SPI `nRF24L01+` (matching CrispWright `cw-board` `nrf24l01` register/air model) | ESP32 + $2 SPI `nRF24L01+` module (6 GPIOs) | `esp32-nrf24-bridge` |
 
 ## Unified BLE GATT Profile
 
